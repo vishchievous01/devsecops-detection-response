@@ -9,6 +9,29 @@ The project demonstrates how security controls can be implemented across
 the software delivery lifecycle rather than relying only on
 post-deployment monitoring.
 
+## Review the controls
+
+| Stage | Source | Evidence to inspect |
+| --- | --- | --- |
+| Build | [Security workflow](.github/workflows/security.yml) | Job results and scanner findings for the commit under review |
+| Admission | [Kyverno policy](kyverno/policy.yaml) and [deployment](k8s/deployment.yaml) | Policy match criteria, enforcement mode and admission result |
+| Application | [Flask service](app/app.py) | An isolated local request to `/health` should return `{"status":"healthy"}` |
+| Runtime | [Falco settings](falco-values.yaml) and [receiver](falco-wazuh-bridge/receiver.py) | Compare the original event with the JSON line written by the bridge |
+
+## Follow an event into Wazuh
+
+```mermaid
+flowchart TD
+    F[Falco] --> S[Falcosidekick]
+    S -->|POST /falco| R[HTTP receiver]
+    R --> J[JSON lines file]
+    J -->|Configured log collection| W[Wazuh]
+```
+
+The receiver listens on port 8080 and appends events to `/wazuh-logs/falco-events.json`. If the file stays empty, check the webhook path, mount and write permissions. If the file grows but Wazuh shows no event, check the collector's view of the volume and its log configuration. File delivery and alert generation are separate checks.
+
+Keep the demo application and receiver on an isolated lab network. A healthy application response does not verify policy enforcement or runtime monitoring.
+
 ## Project Overview
 
 The repository brings together multiple security layers:
